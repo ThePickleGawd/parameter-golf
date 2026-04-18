@@ -1,0 +1,1873 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Parameter Golf · Architecture</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..900;1,9..144,300..700&family=JetBrains+Mono:wght@300;400;500;700&display=swap" rel="stylesheet" />
+
+<style>
+:root {
+  --paper:        #ebe2cd;
+  --paper-deep:   #e2d7bc;
+  --paper-light:  #f3ecd9;
+  --ink:          #191511;
+  --ink-1:        #2a241c;
+  --ink-2:        #4a4238;
+  --ink-soft:     #6b6254;
+  --muted:        #8d8575;
+  --rule:         #c9bea2;
+  --rule-light:   #d8cfb5;
+  --vermillion:   #b93a22;
+  --vermillion-d: #8f2a16;
+  --cobalt:       #23536b;
+  --sage:         #556c41;
+  --amber:        #a6762a;
+  --accent-bg:    #f6efde;
+  --shadow:       rgba(35, 25, 15, 0.10);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: "Fraunces", "Iowan Old Style", "Georgia", serif;
+  font-optical-sizing: auto;
+  font-feature-settings: "ss01", "ss02";
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  line-height: 1.45;
+}
+
+body {
+  min-height: 100vh;
+  overflow-x: hidden;
+  position: relative;
+}
+
+/* Dot grid */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background-image: radial-gradient(rgba(70, 55, 35, 0.18) 0.7px, transparent 0.7px);
+  background-size: 22px 22px;
+  background-position: 0 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Paper grain */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.1 0 0 0 0 0.08 0 0 0 0 0.06 0 0 0 0.32 0'/></filter><rect width='240' height='240' filter='url(%23n)' opacity='0.55'/></svg>");
+  mix-blend-mode: multiply;
+  opacity: 0.35;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.mono {
+  font-family: "JetBrains Mono", "SF Mono", "Menlo", monospace;
+  font-feature-settings: "ss02", "ss05", "zero";
+}
+
+.serif-italic {
+  font-style: italic;
+  font-family: "Fraunces", serif;
+  font-variation-settings: "SOFT" 50, "WONK" 1;
+}
+
+/* Layout */
+.shell {
+  position: relative;
+  z-index: 1;
+  max-width: 1540px;
+  margin: 0 auto;
+  padding: 40px 56px 80px;
+}
+
+/* Header */
+header.top {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 40px;
+  padding-bottom: 28px;
+  margin-bottom: 36px;
+  border-bottom: 1px solid var(--ink);
+  position: relative;
+}
+
+header.top::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: -4px;
+  height: 1px;
+  background: var(--ink);
+  opacity: 0.35;
+}
+
+.eyebrow {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.eyebrow .dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--vermillion);
+  box-shadow: 0 0 0 3px rgba(185, 58, 34, 0.18);
+}
+
+h1.title {
+  font-size: clamp(44px, 6.4vw, 96px);
+  font-weight: 300;
+  line-height: 0.92;
+  letter-spacing: -0.025em;
+  font-variation-settings: "opsz" 144, "SOFT" 30;
+  color: var(--ink);
+}
+
+h1.title .it {
+  font-style: italic;
+  font-weight: 400;
+  color: var(--vermillion-d);
+  font-variation-settings: "opsz" 144, "SOFT" 80, "WONK" 1;
+}
+
+.subtitle {
+  margin-top: 18px;
+  font-size: 17px;
+  max-width: 58ch;
+  color: var(--ink-1);
+  font-weight: 300;
+  line-height: 1.55;
+}
+
+.subtitle em {
+  font-style: italic;
+  color: var(--vermillion-d);
+  font-weight: 400;
+}
+
+/* Stats ribbon */
+.ribbon {
+  display: grid;
+  grid-template-columns: repeat(6, auto);
+  gap: 0;
+  min-width: 520px;
+  border-top: 1px solid var(--ink);
+  border-bottom: 1px solid var(--ink);
+}
+
+.stat {
+  padding: 14px 22px 14px 0;
+  border-right: 1px solid var(--rule);
+}
+
+.stat:first-child { padding-left: 0; }
+.stat:not(:first-child) { padding-left: 22px; }
+.stat:last-child { border-right: 0; }
+
+.stat .k {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  display: block;
+  margin-bottom: 6px;
+}
+
+.stat .v {
+  font-size: 22px;
+  font-weight: 400;
+  font-variation-settings: "opsz" 72, "SOFT" 40;
+  color: var(--ink);
+  letter-spacing: -0.01em;
+}
+
+.stat .v .u {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11px;
+  color: var(--ink-soft);
+  margin-left: 2px;
+  letter-spacing: 0;
+}
+
+/* Main */
+main.workspace {
+  display: grid;
+  grid-template-columns: minmax(720px, 1fr) 420px;
+  gap: 56px;
+  align-items: start;
+}
+
+@media (max-width: 1180px) {
+  main.workspace { grid-template-columns: 1fr; }
+  .shell { padding: 28px 24px 60px; }
+  header.top { grid-template-columns: 1fr; }
+  .ribbon { min-width: 0; grid-template-columns: repeat(3, 1fr); }
+  .stat:nth-child(3n) { border-right: 0; }
+}
+
+/* Diagram column */
+.diagram-wrap {
+  position: relative;
+  background:
+    linear-gradient(var(--paper-light), var(--paper-light)) padding-box,
+    linear-gradient(180deg, var(--ink) 0%, var(--ink) 60%, var(--rule) 100%) border-box;
+  border: 1px solid transparent;
+  box-shadow:
+    0 1px 0 rgba(0,0,0,0.04),
+    0 24px 56px -20px var(--shadow),
+    inset 0 0 0 1px rgba(255,255,255,0.4);
+  padding: 24px 20px 30px;
+}
+
+.diagram-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 0 12px 16px;
+  border-bottom: 1px dashed var(--rule);
+  margin-bottom: 6px;
+}
+
+.diagram-head .fig {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.diagram-head .fig strong {
+  color: var(--ink);
+  font-weight: 500;
+  margin-right: 10px;
+  padding: 2px 6px;
+  background: var(--ink);
+  color: var(--paper-light);
+}
+
+.diagram-head .caption {
+  font-size: 13px;
+  font-style: italic;
+  font-weight: 300;
+  color: var(--ink-1);
+  font-variation-settings: "SOFT" 60;
+}
+
+svg.diagram {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  user-select: none;
+}
+
+/* SVG node styling */
+.node {
+  cursor: pointer;
+}
+
+.node .body {
+  fill: var(--paper-light);
+  stroke: var(--ink);
+  stroke-width: 1.25;
+  transition: all 180ms ease;
+}
+
+.node.io .body {
+  fill: transparent;
+  stroke-dasharray: 3 3;
+  stroke: var(--ink-2);
+}
+
+.node.embed .body {
+  fill: var(--paper-deep);
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+
+.node.block .body {
+  fill: var(--paper-light);
+  stroke: var(--ink);
+}
+
+.node.block.decoder .body {
+  fill: #ece1c8;
+}
+
+.node.terminal .body {
+  fill: var(--ink);
+  stroke: var(--ink);
+}
+
+.node.terminal text {
+  fill: var(--paper-light);
+}
+
+.node.norm .body,
+.node.softcap .body {
+  fill: transparent;
+  stroke: var(--ink-2);
+}
+
+.node:hover .body {
+  fill: var(--accent-bg);
+  stroke: var(--vermillion);
+  stroke-width: 1.5;
+}
+
+.node.terminal:hover .body {
+  fill: var(--vermillion-d);
+}
+
+.node.selected .body {
+  stroke: var(--vermillion);
+  stroke-width: 2;
+  fill: var(--accent-bg);
+}
+
+.node text.label {
+  font-family: "Fraunces", serif;
+  font-size: 15px;
+  font-weight: 400;
+  font-variation-settings: "opsz" 24, "SOFT" 40;
+  fill: var(--ink);
+  pointer-events: none;
+}
+
+.node text.meta {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 9.5px;
+  fill: var(--ink-soft);
+  letter-spacing: 0.03em;
+  pointer-events: none;
+}
+
+.node text.index {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 9px;
+  fill: var(--muted);
+  letter-spacing: 0.15em;
+  pointer-events: none;
+}
+
+/* Connections */
+.conn-main {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.2;
+}
+
+.conn-stem {
+  fill: none;
+  stroke: var(--sage);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+  opacity: 0.75;
+}
+
+.conn-tap {
+  fill: none;
+  stroke: var(--sage);
+  stroke-width: 0.8;
+  stroke-dasharray: 2 2;
+  opacity: 0.55;
+}
+
+.conn-skip {
+  fill: none;
+  stroke: var(--cobalt);
+  stroke-width: 1;
+  opacity: 0.85;
+}
+
+.conn-skip-label {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 8.5px;
+  fill: var(--cobalt);
+  letter-spacing: 0.05em;
+}
+
+.flow-dot {
+  fill: var(--vermillion);
+}
+
+/* dim-line / tick style (not interactive) */
+.tick { stroke: var(--ink-2); stroke-width: 0.7; }
+
+.annotation {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 9px;
+  fill: var(--ink-soft);
+  letter-spacing: 0.04em;
+}
+
+.annotation.em { fill: var(--vermillion-d); }
+
+/* legend labels */
+.legend-label {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 9.5px;
+  fill: var(--ink-1);
+  letter-spacing: 0.04em;
+}
+
+/* arrowheads built with markers */
+marker#arrow path { fill: var(--ink); }
+marker#arrow-small path { fill: var(--sage); }
+marker#arrow-skip path { fill: var(--cobalt); }
+
+/* Info panel */
+aside.info {
+  position: sticky;
+  top: 32px;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+@media (max-width: 1180px) {
+  aside.info { position: static; }
+}
+
+.info-card {
+  background: var(--paper-light);
+  border: 1px solid var(--ink);
+  position: relative;
+  box-shadow:
+    0 18px 40px -24px var(--shadow),
+    inset 0 0 0 1px rgba(255,255,255,0.5);
+}
+
+.info-card::before {
+  content: "";
+  position: absolute;
+  top: -1px; bottom: -1px;
+  left: -6px;
+  width: 3px;
+  background: var(--vermillion);
+}
+
+.info-head {
+  padding: 16px 22px 14px;
+  border-bottom: 1px solid var(--rule);
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.info-head .tag {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 9px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.info-head .ident {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11px;
+  color: var(--ink-1);
+}
+
+.info-body {
+  padding: 18px 22px 22px;
+}
+
+.info-body .h {
+  font-size: 28px;
+  font-weight: 300;
+  font-variation-settings: "opsz" 72, "SOFT" 60;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  line-height: 1.05;
+  margin-bottom: 4px;
+}
+
+.info-body .h .it {
+  font-style: italic;
+  color: var(--vermillion-d);
+  font-weight: 400;
+}
+
+.info-body .sub {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11px;
+  color: var(--ink-soft);
+  margin-bottom: 16px;
+}
+
+.info-body p {
+  font-size: 14.5px;
+  line-height: 1.58;
+  font-weight: 300;
+  color: var(--ink-1);
+  margin-bottom: 14px;
+}
+
+.info-body p em {
+  font-style: italic;
+  color: var(--vermillion-d);
+}
+
+.kv-grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 14px;
+  margin-top: 14px;
+  border-top: 1px dashed var(--rule);
+  padding-top: 14px;
+}
+
+.kv-grid dt {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  padding-top: 2px;
+}
+
+.kv-grid dd {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 12px;
+  color: var(--ink);
+}
+
+.kv-grid dd .dim { color: var(--ink-soft); }
+.kv-grid dd .hi { color: var(--vermillion-d); }
+.kv-grid dd .co { color: var(--cobalt); }
+
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 4px;
+}
+
+.pill {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10px;
+  padding: 3px 8px;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  color: var(--ink-1);
+  letter-spacing: 0.04em;
+}
+
+.pill.hot { border-color: var(--vermillion); color: var(--vermillion-d); background: rgba(185, 58, 34, 0.06); }
+.pill.co { border-color: var(--cobalt); color: var(--cobalt); }
+.pill.sa { border-color: var(--sage); color: var(--sage); }
+
+.info-card .foot {
+  padding: 14px 22px 16px;
+  border-top: 1px solid var(--rule);
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11px;
+  color: var(--ink-soft);
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.info-card .foot a {
+  color: var(--cobalt);
+  text-decoration: none;
+  border-bottom: 1px dotted var(--cobalt);
+}
+
+button.zoom {
+  width: 100%;
+  padding: 14px 22px;
+  background: var(--ink);
+  color: var(--paper-light);
+  border: 0;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 160ms;
+  text-align: left;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+button.zoom:hover { background: var(--vermillion-d); }
+
+button.zoom .arr { font-family: "Fraunces", serif; font-size: 14px; font-style: italic; }
+
+/* Legend card */
+.legend {
+  background: transparent;
+  border: 1px solid var(--rule);
+  padding: 18px 22px;
+}
+
+.legend .h {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px dashed var(--rule);
+}
+
+.legend-row {
+  display: grid;
+  grid-template-columns: 44px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
+  font-size: 12.5px;
+  color: var(--ink-1);
+  font-weight: 300;
+}
+
+.legend-row .sw {
+  height: 14px;
+  display: flex;
+  align-items: center;
+}
+
+.legend-row svg { overflow: visible; }
+
+.legend-row .note {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 9.5px;
+  color: var(--ink-soft);
+}
+
+/* Footer note */
+.footnote {
+  margin-top: 56px;
+  padding-top: 24px;
+  border-top: 1px solid var(--ink);
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 40px;
+}
+
+@media (max-width: 900px) {
+  .footnote { grid-template-columns: 1fr; gap: 24px; }
+}
+
+.footnote .block .num {
+  font-family: "Fraunces", serif;
+  font-weight: 300;
+  font-size: 32px;
+  font-variation-settings: "opsz" 72, "SOFT" 80, "WONK" 1;
+  font-style: italic;
+  color: var(--vermillion-d);
+  line-height: 1;
+  margin-bottom: 8px;
+}
+
+.footnote .block .k {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  margin-bottom: 10px;
+}
+
+.footnote .block p {
+  font-size: 13.5px;
+  color: var(--ink-1);
+  font-weight: 300;
+  line-height: 1.55;
+}
+
+.footnote .block p code {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 12px;
+  color: var(--ink);
+  background: var(--paper-deep);
+  padding: 1px 4px;
+}
+
+/* Modal */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(25, 21, 17, 0.62);
+  backdrop-filter: blur(3px);
+  z-index: 50;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 220ms ease;
+}
+
+.modal-backdrop.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.modal {
+  position: fixed;
+  z-index: 60;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -46%) scale(0.98);
+  width: min(1100px, 94vw);
+  max-height: 92vh;
+  overflow: hidden;
+  background: var(--paper-light);
+  border: 1px solid var(--ink);
+  box-shadow: 0 40px 80px -30px rgba(0,0,0,0.45);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 240ms ease, transform 320ms cubic-bezier(.2,.8,.2,1);
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+
+.modal.open {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+  pointer-events: auto;
+}
+
+.modal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 22px 30px 18px;
+  border-bottom: 1px solid var(--ink);
+  background: var(--paper);
+}
+
+.modal-head .t {
+  font-size: 30px;
+  font-weight: 300;
+  font-variation-settings: "opsz" 72, "SOFT" 40;
+  letter-spacing: -0.02em;
+}
+
+.modal-head .t .it {
+  font-style: italic;
+  color: var(--vermillion-d);
+  font-weight: 400;
+}
+
+.modal-head .meta {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10.5px;
+  color: var(--ink-soft);
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+
+.modal-close {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 12px;
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid var(--ink-2);
+  padding: 6px 12px;
+  color: var(--ink);
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  margin-left: 16px;
+}
+
+.modal-close:hover { background: var(--vermillion); color: var(--paper-light); border-color: var(--vermillion); }
+
+.modal-body {
+  overflow: auto;
+  padding: 24px 30px 34px;
+  display: grid;
+  grid-template-columns: 1fr 320px;
+  gap: 28px;
+}
+
+@media (max-width: 960px) {
+  .modal-body { grid-template-columns: 1fr; }
+}
+
+.block-diagram {
+  position: relative;
+}
+
+.block-diagram svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.block-notes {
+  border-left: 1px dashed var(--rule);
+  padding-left: 22px;
+}
+
+.block-notes h4 {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  margin-top: 18px;
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed var(--rule);
+}
+
+.block-notes h4:first-child { margin-top: 0; }
+
+.block-notes p {
+  font-size: 13.5px;
+  color: var(--ink-1);
+  font-weight: 300;
+  line-height: 1.55;
+  margin-bottom: 10px;
+}
+
+.block-notes .param {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11.5px;
+  color: var(--ink);
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 0;
+  border-bottom: 1px dotted var(--rule-light);
+}
+
+.block-notes .param .n { color: var(--ink-soft); }
+.block-notes .param .v { color: var(--ink); font-weight: 500; }
+.block-notes .param .s { color: var(--cobalt); }
+
+/* Staggered load animation */
+@keyframes riseIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.node {
+  animation: riseIn 600ms cubic-bezier(.22,.8,.2,1) both;
+}
+
+/* Pulse on selected connection */
+@keyframes flowDash {
+  from { stroke-dashoffset: 0; }
+  to   { stroke-dashoffset: -20; }
+}
+
+.conn-flow {
+  stroke-dasharray: 4 4;
+  animation: flowDash 1.8s linear infinite;
+}
+
+/* Section title in diagram */
+.section-label {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 9px;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  fill: var(--ink-soft);
+}
+
+.section-rule { stroke: var(--rule); stroke-width: 0.5; stroke-dasharray: 2 3; }
+
+/* Keyboard hint */
+.kbd {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10px;
+  border: 1px solid var(--rule);
+  padding: 1px 5px;
+  color: var(--ink-1);
+  background: var(--paper);
+  margin: 0 2px;
+}
+
+/* Overview CTA */
+.view-overview {
+  text-align: center;
+  padding: 30px 20px;
+  font-size: 14px;
+  color: var(--ink-soft);
+  font-style: italic;
+  font-weight: 300;
+}
+
+</style>
+</head>
+<body>
+
+<div class="shell">
+
+<header class="top">
+  <div>
+    <div class="eyebrow">
+      <span class="dot"></span>
+      <span>OPENAI · Model Craft Challenge</span>
+      <span style="opacity:.5">—</span>
+      <span>Figure A · Architecture</span>
+    </div>
+    <h1 class="title">Parameter <span class="it">Golf</span>.</h1>
+    <p class="subtitle">
+      A seventeen-million-parameter transformer trained in under ten minutes on eight H100s,
+      compressed to sixteen megabytes, and scored by <em>bits per byte</em> on FineWeb.
+      This is the reference architecture from <span class="mono" style="font-size:13px">train_gpt.py</span>.
+    </p>
+  </div>
+
+  <div class="ribbon">
+    <div class="stat"><span class="k">Layers</span><span class="v">9</span></div>
+    <div class="stat"><span class="k">d<sub>model</sub></span><span class="v">512</span></div>
+    <div class="stat"><span class="k">Heads</span><span class="v">8<span class="u">/4 kv</span></span></div>
+    <div class="stat"><span class="k">Vocab</span><span class="v">1024</span></div>
+    <div class="stat"><span class="k">Params</span><span class="v">17.06<span class="u">M</span></span></div>
+    <div class="stat"><span class="k">Target</span><span class="v">&lt;1.08<span class="u">bpb</span></span></div>
+  </div>
+</header>
+
+<main class="workspace">
+
+  <!-- ================= DIAGRAM ================= -->
+  <section class="diagram-wrap">
+    <div class="diagram-head">
+      <div class="fig"><strong>Fig 01</strong> Signal flow &middot; tok → stem → encoder → skips → decoder → head → loss</div>
+      <div class="caption">hover any node · click a block to open its internals</div>
+    </div>
+
+    <svg class="diagram" viewBox="0 0 820 1400" preserveAspectRatio="xMidYMid meet" id="mainSvg">
+      <defs>
+        <!-- arrow marker for main spine -->
+        <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" />
+        </marker>
+        <marker id="arrow-small" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" />
+        </marker>
+        <marker id="arrow-skip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" />
+        </marker>
+        <!-- Block tint gradient (subtle) -->
+        <linearGradient id="blockFill" x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" stop-color="#f2ead6"/>
+          <stop offset="1" stop-color="#e6dcc0"/>
+        </linearGradient>
+        <linearGradient id="decoderFill" x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" stop-color="#ede2c6"/>
+          <stop offset="1" stop-color="#e0d4b2"/>
+        </linearGradient>
+      </defs>
+
+      <!-- section labels -->
+      <g id="sectionLabels"></g>
+
+      <!-- connections (drawn first, under nodes) -->
+      <g id="connections"></g>
+
+      <!-- nodes -->
+      <g id="nodes"></g>
+
+      <!-- right-side annotations -->
+      <g id="annotations"></g>
+    </svg>
+
+    <!-- Legend inside diagram wrap, below SVG -->
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px 28px;padding:18px 12px 0;border-top:1px dashed var(--rule);margin-top:12px">
+      <div class="legend-row">
+        <div class="sw">
+          <svg width="44" height="14"><line x1="2" y1="7" x2="42" y2="7" stroke="var(--ink)" stroke-width="1.2"/></svg>
+        </div>
+        <div>main signal <span class="mono" style="font-size:11px;color:var(--ink-soft)">(activations x)</span></div>
+        <div class="note">1.2 px</div>
+      </div>
+      <div class="legend-row">
+        <div class="sw">
+          <svg width="44" height="14"><line x1="2" y1="7" x2="42" y2="7" stroke="var(--sage)" stroke-width="1" stroke-dasharray="4 3"/></svg>
+        </div>
+        <div>x<sub>0</sub> stem <span class="mono" style="font-size:11px;color:var(--ink-soft)">(broadcast to every block)</span></div>
+        <div class="note">dashed · sage</div>
+      </div>
+      <div class="legend-row">
+        <div class="sw">
+          <svg width="44" height="14"><path d="M 2 12 Q 22 2, 42 12" stroke="var(--cobalt)" fill="none" stroke-width="1"/></svg>
+        </div>
+        <div>U-Net skip <span class="mono" style="font-size:11px;color:var(--ink-soft)">(× skip_weights)</span></div>
+        <div class="note">cobalt · concentric</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= INFO PANEL ================= -->
+  <aside class="info">
+
+    <div class="info-card" id="infoCard">
+      <div class="info-head">
+        <span class="tag" id="infoTag">SELECTION</span>
+        <span class="ident" id="infoIdent">overview</span>
+      </div>
+      <div class="info-body">
+        <div class="h" id="infoTitle">The <span class="it">overview</span></div>
+        <div class="sub" id="infoSub">17,059,912 params · 9 transformer blocks · tied embeddings</div>
+        <div id="infoBody">
+          <p>
+            A slim decoder-only transformer with a <em>U-Net</em> residual topology. Four encoder blocks
+            emit skip tensors that are consumed in reverse by four of the five decoder blocks, each
+            gated by a learned per-channel <span class="mono" style="font-size:12px">skip_weights</span> vector.
+          </p>
+          <p>
+            Every block also sees the raw stem <span class="mono" style="font-size:12px">x<sub>0</sub></span>
+            through a learned <em>resid_mix</em> — two channel vectors that interpolate between the current
+            residual stream and the original embedding before each block's attention.
+          </p>
+
+          <dl class="kv-grid">
+            <dt>Tok emb</dt><dd><span class="co">[1024 × 512]</span> <span class="dim">·</span> tied head</dd>
+            <dt>Per block</dt><dd>~1.84<span class="dim">M</span> params <span class="dim">(6 matrices + 4 control)</span></dd>
+            <dt>Skips</dt><dd><span class="co">[4 × 512]</span> <span class="dim">·</span> channelwise</dd>
+            <dt>Attention</dt><dd>GQA · <span class="hi">8 q-heads</span> · 4 kv-heads · 64 head_dim</dd>
+            <dt>Activation</dt><dd>ReLU² <span class="dim">(relu-squared)</span></dd>
+            <dt>Softcap</dt><dd>30 · tanh(z / 30)</dd>
+          </dl>
+
+          <div class="pills" style="margin-top:16px">
+            <span class="pill hot">Muon · matrices</span>
+            <span class="pill">Adam · scalars</span>
+            <span class="pill co">RoPE · base 10k</span>
+            <span class="pill sa">bf16 compute · fp32 control</span>
+          </div>
+        </div>
+      </div>
+      <div class="foot">
+        <span>click a block for internals</span>
+        <span><span class="kbd">esc</span> clears</span>
+      </div>
+    </div>
+
+    <button class="zoom" id="zoomBtn">
+      <span>Open block internals</span>
+      <span class="arr">→</span>
+    </button>
+
+    <div class="legend">
+      <div class="h">Compression journey</div>
+      <div style="display:grid;grid-template-columns:1fr auto;gap:8px 14px;font-family:'JetBrains Mono',monospace;font-size:11.5px">
+        <span style="color:var(--ink-soft)">bf16 in-memory</span><span>34.12 MB</span>
+        <span style="color:var(--ink-soft)">int8 + per-row scale</span><span>17.06 MB</span>
+        <span style="color:var(--ink-soft)">+ zlib level 9</span><span style="color:var(--vermillion-d)">&lt; 16.00 MB</span>
+        <span style="color:var(--ink-soft)">code budget</span><span>~46 KB</span>
+      </div>
+    </div>
+  </aside>
+
+</main>
+
+<!-- Footnote: metric explainer -->
+<section class="footnote">
+  <div class="block">
+    <div class="num">01.</div>
+    <div class="k">bits per byte</div>
+    <p>
+      <code>val_bpb = (val_loss / ln 2) · (tokens / utf8_bytes)</code>.
+      Tokenizer-agnostic — swapping the BPE changes both factors proportionally, so scores stay comparable.
+    </p>
+  </div>
+  <div class="block">
+    <div class="num">02.</div>
+    <div class="k">muon optimizer</div>
+    <p>
+      Newton–Schulz orthogonalization applied to momentum before the update. Used only on
+      2-D block matrices; embeddings and control scalars stay on Adam.
+    </p>
+  </div>
+  <div class="block">
+    <div class="num">03.</div>
+    <div class="k">submission</div>
+    <p>
+      The artifact is <code>train_gpt.py</code> + <code>final_model.int8.ptz</code>, capped at 16,000,000
+      decimal bytes. Evaluation round-trips through the quantized tensor dict.
+    </p>
+  </div>
+</section>
+
+</div><!-- /shell -->
+
+<!-- ================= MODAL ================= -->
+<div class="modal-backdrop" id="backdrop"></div>
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-hidden="true">
+  <div class="modal-head">
+    <div>
+      <div class="meta">Fig 02 · Block Internals</div>
+      <div class="t">A single <span class="it">transformer block</span></div>
+    </div>
+    <button class="modal-close" id="modalClose">close</button>
+  </div>
+  <div class="modal-body">
+    <div class="block-diagram">
+      <svg id="blockSvg" viewBox="0 0 720 900" preserveAspectRatio="xMidYMid meet"></svg>
+    </div>
+    <div class="block-notes" id="blockNotes">
+      <!-- populated in JS -->
+    </div>
+  </div>
+</div>
+
+<script>
+/* ==========================================================================
+   Data: the pipeline
+   ========================================================================== */
+
+const CFG = {
+  n_layers: 9,
+  d_model: 512,
+  n_heads: 8,
+  n_kv_heads: 4,
+  head_dim: 64,
+  vocab: 1024,
+  mlp_mult: 2,
+  seq: 1024,
+};
+
+// canvas geometry
+const G = {
+  w: 820,
+  h: 1400,
+  nodeW: 220,
+  nodeH: 48,
+  xCenter: 380,     // main spine
+  xLeftBus: 110,    // x0 stem
+  xSkips: [560, 600, 640, 680], // skip 0 (innermost, Block4↔3) .. skip 3 (outermost, Block7↔0)
+  yTop: 70,
+  yGap: 72,
+};
+
+// helper positions
+const cx = G.xCenter;
+const xLeft = cx - G.nodeW / 2;   // 270
+const xRight = cx + G.nodeW / 2;  // 490
+
+// encoder: Block 0..3 ; decoder: Block 4..8
+// skip pairing per train_gpt.py:707-713 — decoder i pops encoder (n_enc-1 - i) while stack non-empty
+// dec 0 (Block 4) ← enc 3 (Block 3), w=skip_weights[0]  innermost
+// dec 1 (Block 5) ← enc 2 (Block 2), w=skip_weights[1]
+// dec 2 (Block 6) ← enc 1 (Block 1), w=skip_weights[2]
+// dec 3 (Block 7) ← enc 0 (Block 0), w=skip_weights[3]  outermost
+// dec 4 (Block 8)  no skip
+
+const NODES = [
+  { id:'input',   kind:'io',       label:'input_ids',    shape:'[B, T] int64',      y: 70  },
+  { id:'embed',   kind:'embed',    label:'tok_emb  +  RMSNorm', shape:'[1024 × 512] · tied', y: 160 },
+  { id:'block_0', kind:'block',    role:'encoder', idx:0, label:'Block 0', y: 260, skipOut: 3 },
+  { id:'block_1', kind:'block',    role:'encoder', idx:1, label:'Block 1', y: 330, skipOut: 2 },
+  { id:'block_2', kind:'block',    role:'encoder', idx:2, label:'Block 2', y: 400, skipOut: 1 },
+  { id:'block_3', kind:'block',    role:'encoder', idx:3, label:'Block 3', y: 470, skipOut: 0 },
+  { id:'block_4', kind:'block',    role:'decoder', idx:4, label:'Block 4', y: 560, skipIn: 0, skipW: 0 },
+  { id:'block_5', kind:'block',    role:'decoder', idx:5, label:'Block 5', y: 630, skipIn: 1, skipW: 1 },
+  { id:'block_6', kind:'block',    role:'decoder', idx:6, label:'Block 6', y: 700, skipIn: 2, skipW: 2 },
+  { id:'block_7', kind:'block',    role:'decoder', idx:7, label:'Block 7', y: 770, skipIn: 3, skipW: 3 },
+  { id:'block_8', kind:'block',    role:'decoder', idx:8, label:'Block 8', y: 840 },
+  { id:'final',   kind:'norm',     label:'final  RMSNorm', y: 940 },
+  { id:'head',    kind:'embed',    label:'lm_head   ·   x ⊗ Eᵀ', shape:'tied · [512 → 1024]', y: 1020 },
+  { id:'softcap', kind:'softcap',  label:'softcap   30·tanh(· / 30)', y: 1100 },
+  { id:'loss',    kind:'terminal', label:'cross-entropy  /  val_bpb', y: 1180 },
+];
+
+/* Content for the info panel */
+const DETAILS = {
+  overview: {
+    tag:'SELECTION', ident:'overview',
+    title: 'The <span class="it">overview</span>',
+    sub:  '17,059,912 params · 9 transformer blocks · tied embeddings',
+    html: document.getElementById('infoBody').innerHTML,  // preserved
+  },
+  input: {
+    tag:'I/O', ident:'input_ids',
+    title: 'Raw <span class="it">token</span> stream',
+    sub:  '[B, T] · int64 · from fineweb_train_*.bin',
+    body: `
+      <p>
+        Tokens arrive from a shared <span class="mono" style="font-size:12px">TokenStream</span> that reads
+        shards sequentially and wraps forever. Each rank receives a disjoint contiguous span of
+        <span class="mono" style="font-size:12px">train_batch_tokens / (world_size · grad_accum)</span> + 1 tokens,
+        and the extra <em>+1</em> gives us <span class="mono" style="font-size:12px">(x, y)</span> via a shift.
+      </p>
+      <dl class="kv-grid">
+        <dt>Shape</dt><dd><span class="co">[B, T=1024]</span></dd>
+        <dt>Batch</dt><dd>524,288 train tokens · 512 seqs</dd>
+        <dt>Dataset</dt><dd>FineWeb, 80 shards · 8B tokens</dd>
+        <dt>Source</dt><dd>train_gpt.py:<span class="hi">446</span></dd>
+      </dl>`,
+  },
+  embed: {
+    tag:'EMBEDDING', ident:'tok_emb',
+    title: 'Token embedding  &  <span class="it">stem</span>',
+    sub:  'nn.Embedding · tied with lm_head',
+    body: `
+      <p>
+        The vocabulary is small (<em>1024</em>) so tied embeddings buy a huge parameter saving.
+        Initialization is <span class="mono" style="font-size:12px">N(0, 0.005)</span> — an unusually
+        tight start, compensated for by a high embed LR (0.05) and the softcap on logits.
+      </p>
+      <p>
+        After embedding, an unnormalized <span class="mono" style="font-size:12px">RMSNorm</span> is applied
+        and the result is saved as <em>x<sub>0</sub></em> — the <em>stem</em> that every transformer
+        block re-mixes into its residual stream.
+      </p>
+      <dl class="kv-grid">
+        <dt>Tensor</dt><dd><span class="co">[1024 × 512]</span> · <span class="hi">524,288</span> params</dd>
+        <dt>Dtype</dt><dd>fp32 master · bf16 compute</dd>
+        <dt>Init std</dt><dd>0.005</dd>
+        <dt>Optimizer</dt><dd><span class="hi">Adam</span> · lr 0.05</dd>
+      </dl>`,
+  },
+  block: (n) => ({
+    tag: NODES.find(d=>d.idx===n).role.toUpperCase() + ' BLOCK',
+    ident: `blocks[${n}]`,
+    title: `Transformer <span class="it">block ${n}</span>`,
+    sub:  'pre-norm · resid-mix · GQA attn · ReLU² MLP',
+    body: `
+      <p>
+        Each block opens with a learned 2-vector <em>resid_mix</em> that blends the current stream
+        with <em>x<sub>0</sub></em> before the attention path — a per-channel gate on stem injection.
+        Attention and MLP outputs are added back through learned per-channel scales
+        (<span class="mono" style="font-size:12px">attn_scale</span>, <span class="mono" style="font-size:12px">mlp_scale</span>).
+      </p>
+      <p>
+        ${NODES.find(d=>d.idx===n).role==='encoder'
+          ? `This is an <em>encoder</em> block: its output is pushed onto a stack
+             and later popped into a matching decoder block.`
+          : n === 8
+             ? `This is the final <em>decoder</em> block. The skip stack is empty
+                by the time it runs, so it receives no skip — only x and x<sub>0</sub>.`
+             : `This is a <em>decoder</em> block: before its resid-mix it adds a channel-scaled
+                skip tensor from the symmetric encoder block.`}
+      </p>
+      <dl class="kv-grid">
+        <dt>c_q / proj</dt><dd><span class="co">[512 × 512]</span></dd>
+        <dt>c_k / c_v</dt><dd><span class="co">[512 × 256]</span> <span class="dim">(GQA)</span></dd>
+        <dt>mlp.fc</dt><dd><span class="co">[512 × 1024]</span></dd>
+        <dt>mlp.proj</dt><dd><span class="co">[1024 × 512]</span> · zero-init</dd>
+        <dt>q_gain</dt><dd><span class="co">[8]</span> · init 1.5</dd>
+        <dt>resid_mix</dt><dd><span class="co">[2 × 512]</span> · [1, 0] init</dd>
+        <dt>Total</dt><dd><span class="hi">1,837,064</span> params</dd>
+      </dl>
+      <div class="pills" style="margin-top:14px">
+        <span class="pill hot">Muon · 6 matrices</span>
+        <span class="pill">Adam · scalars</span>
+      </div>`,
+  }),
+  final: {
+    tag:'NORM', ident:'final_norm',
+    title: 'Final <span class="it">RMSNorm</span>',
+    sub: 'F.rms_norm · unit scale · no weight',
+    body: `
+      <p>
+        A plain RMSNorm with no affine scale. Because the blocks use per-channel residual scaling
+        (<span class="mono" style="font-size:12px">attn_scale</span>, <span class="mono" style="font-size:12px">mlp_scale</span>),
+        the global output scale is already learned — we only need to stabilize the final variance
+        before projecting to logits.
+      </p>
+      <dl class="kv-grid">
+        <dt>Params</dt><dd>0 <span class="dim">(no affine)</span></dd>
+        <dt>eps</dt><dd>torch default</dd>
+      </dl>`,
+  },
+  head: {
+    tag:'OUTPUT', ident:'lm_head',
+    title: 'Tied <span class="it">LM head</span>',
+    sub: 'logits = x · tok_embᵀ',
+    body: `
+      <p>
+        The LM head is the token embedding transposed — no additional <em>1024 × 512</em>
+        matrix to pay for. With such a small vocab, tied embeddings are the default;
+        untying would effectively double the embedding budget.
+      </p>
+      <dl class="kv-grid">
+        <dt>Shape</dt><dd><span class="co">[B·T, 1024]</span></dd>
+        <dt>Params</dt><dd>0 <span class="dim">(shared with tok_emb)</span></dd>
+      </dl>`,
+  },
+  softcap: {
+    tag:'OUTPUT', ident:'softcap',
+    title: 'Logit <span class="it">softcap</span>',
+    sub: '30 · tanh(logits / 30)',
+    body: `
+      <p>
+        A Gemma-style soft ceiling on the logit magnitudes. This prevents any single token
+        logit from growing unboundedly, which stabilizes training when embeddings are tied
+        and the vocab is tiny (so a handful of tokens dominate).
+      </p>`,
+  },
+  loss: {
+    tag:'OBJECTIVE', ident:'val_bpb',
+    title: 'Cross-entropy  →  <span class="it">bpb</span>',
+    sub: 'nats per token · tokenizer-agnostic byte normalization',
+    body: `
+      <p>
+        Training minimizes mean cross-entropy in <em>nats</em>. Evaluation converts to
+        <em>bits per byte</em> by dividing by ln&thinsp;2 and multiplying by
+        <span class="mono" style="font-size:12px">tokens / utf8_bytes</span> of the target stream,
+        so competitors can swap tokenizers without distorting the leaderboard.
+      </p>
+      <dl class="kv-grid">
+        <dt>train</dt><dd>F.cross_entropy(reduction=mean)</dd>
+        <dt>val_loss</dt><dd>same, streamed over full val split</dd>
+        <dt>val_bpb</dt><dd>val_loss / ln&thinsp;2 &times; tok/byte</dd>
+        <dt>target</dt><dd><span class="hi">&lt; 1.08 bpb</span> (SOTA 1.0810)</dd>
+      </dl>`,
+  },
+};
+
+/* ==========================================================================
+   Render: main diagram
+   ========================================================================== */
+
+const svgNS = 'http://www.w3.org/2000/svg';
+const $ = (sel) => document.querySelector(sel);
+const el = (tag, attrs={}, parent=null) => {
+  const n = document.createElementNS(svgNS, tag);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(n);
+  return n;
+};
+
+function renderSections() {
+  const g = document.getElementById('sectionLabels');
+  // encoder / decoder divider label
+  const addLabel = (y, text) => {
+    el('line', { x1: 40, x2: G.w-40, y1: y, y2: y, class: 'section-rule' }, g);
+    const t = el('text', { x: 46, y: y-6, class: 'section-label' }, g);
+    t.textContent = text;
+  };
+  addLabel(228, '⎯⎯  encoder  (4 blocks · emit skips)');
+  addLabel(528, '⎯⎯  decoder  (5 blocks · consume skips)');
+  addLabel(908, '⎯⎯  output');
+}
+
+function renderConnections() {
+  const g = document.getElementById('connections');
+  // Main spine: straight vertical line through every node
+  // enter/exit points at top/bottom of each node
+  const topOf = (n) => n.y;
+  const botOf = (n) => n.y + G.nodeH;
+
+  for (let i = 0; i < NODES.length - 1; i++) {
+    const a = NODES[i], b = NODES[i+1];
+    const y1 = botOf(a), y2 = topOf(b);
+    el('line', {
+      x1: cx, x2: cx, y1, y2,
+      class: 'conn-main',
+      'marker-end': 'url(#arrow)',
+    }, g);
+  }
+
+  // x0 stem: from embed node's right-center, out to left bus, down, back into each block
+  const embed = NODES.find(n => n.id === 'embed');
+  const busX = G.xLeftBus;
+
+  // branch off: from embed center bottom-left, go left to busX
+  // path: from (xLeft, embed.y + nodeH/2) → (busX, embed.y + nodeH/2)
+  const branchY = embed.y + G.nodeH/2;
+  el('path', {
+    d: `M ${xLeft} ${branchY} L ${busX + 12} ${branchY}`,
+    class: 'conn-stem',
+  }, g);
+
+  // vertical bus down the left
+  const blocks = NODES.filter(n => n.kind === 'block');
+  const lastBlock = blocks[blocks.length - 1];
+  el('line', {
+    x1: busX, x2: busX,
+    y1: branchY, y2: lastBlock.y + G.nodeH/2,
+    class: 'conn-stem',
+  }, g);
+
+  // taps into each block
+  blocks.forEach(b => {
+    const y = b.y + G.nodeH/2;
+    el('path', {
+      d: `M ${busX} ${y} L ${xLeft - 4} ${y}`,
+      class: 'conn-tap',
+      'marker-end': 'url(#arrow-small)',
+    }, g);
+  });
+
+  // small x0 label
+  const lbl = el('text', {
+    x: busX, y: branchY - 10,
+    class: 'annotation em',
+    'text-anchor': 'middle',
+  }, g);
+  lbl.textContent = 'x₀ stem';
+
+  // Skip arcs: for each decoder block with skipIn
+  // nested concentric: innermost = skip 0 (smallest x offset from node right)
+  NODES.filter(n => typeof n.skipIn === 'number').forEach(dec => {
+    const enc = NODES.find(n => n.skipOut === dec.skipIn);
+    if (!enc) return;
+    const ax = G.xSkips[dec.skipIn];
+    const y1 = enc.y + G.nodeH/2;
+    const y2 = dec.y + G.nodeH/2;
+    // path: start at enc right edge, horizontal to ax, down to y2, horizontal into dec right edge
+    const r = 10; // corner radius
+    const d = `
+      M ${xRight} ${y1}
+      L ${ax - r} ${y1}
+      Q ${ax} ${y1}, ${ax} ${y1 + r}
+      L ${ax} ${y2 - r}
+      Q ${ax} ${y2}, ${ax - r} ${y2}
+      L ${xRight + 2} ${y2}
+    `;
+    el('path', {
+      d, class: 'conn-skip',
+      'marker-end': 'url(#arrow-skip)',
+      'data-skip': dec.skipW,
+    }, g);
+    // label near top of arc
+    const t = el('text', {
+      x: ax + 6, y: y1 + 3,
+      class: 'conn-skip-label',
+    }, g);
+    t.textContent = `w[${dec.skipW}]`;
+  });
+}
+
+function renderNodes() {
+  const g = document.getElementById('nodes');
+  NODES.forEach((n, i) => {
+    const group = el('g', {
+      class: `node ${n.kind} ${n.role || ''}`,
+      'data-id': n.id,
+      style: `animation-delay: ${i * 40}ms`,
+    }, g);
+    group.style.transformOrigin = 'center';
+
+    // rect
+    const r = el('rect', {
+      class: 'body',
+      x: xLeft, y: n.y,
+      width: G.nodeW, height: G.nodeH,
+      rx: n.kind === 'norm' || n.kind === 'softcap' ? 2 : 0,
+    }, group);
+
+    // bracketed fill for blocks
+    if (n.kind === 'block') {
+      r.setAttribute('fill', n.role === 'decoder' ? 'url(#decoderFill)' : 'url(#blockFill)');
+    }
+
+    // index (top-left)
+    if (n.kind === 'block') {
+      const idx = el('text', {
+        x: xLeft + 8,
+        y: n.y + 13,
+        class: 'index',
+      }, group);
+      idx.textContent = `L${String(n.idx).padStart(2,'0')}  ·  ${n.role}`;
+    }
+
+    // label
+    const label = el('text', {
+      x: cx,
+      y: n.y + (n.kind === 'block' ? 33 : 22),
+      'text-anchor': 'middle',
+      'dominant-baseline': 'central',
+      class: 'label',
+    }, group);
+    label.textContent = n.label;
+
+    // meta / shape
+    if (n.shape) {
+      const m = el('text', {
+        x: cx,
+        y: n.y + G.nodeH - 8,
+        'text-anchor': 'middle',
+        class: 'meta',
+      }, group);
+      m.textContent = n.shape;
+    }
+
+    if (n.kind === 'block') {
+      const m = el('text', {
+        x: xRight - 8,
+        y: n.y + 13,
+        'text-anchor': 'end',
+        class: 'index',
+      }, group);
+      m.textContent = '1.84M';
+    }
+
+    // click
+    group.addEventListener('click', () => onSelect(n));
+    group.addEventListener('mouseenter', () => highlight(n.id, true));
+    group.addEventListener('mouseleave', () => highlight(n.id, false));
+  });
+}
+
+function renderAnnotations() {
+  const g = document.getElementById('annotations');
+  // dimension line on the right edge, showing 9 layers span
+  const top = NODES.find(n => n.id === 'block_0').y;
+  const bot = NODES.find(n => n.id === 'block_8').y + G.nodeH;
+  const xdim = 778;
+
+  // ticks
+  el('line', { x1: xdim, x2: xdim, y1: top, y2: bot, class: 'tick' }, g);
+  el('line', { x1: xdim - 4, x2: xdim + 4, y1: top, y2: top, class: 'tick' }, g);
+  el('line', { x1: xdim - 4, x2: xdim + 4, y1: bot, y2: bot, class: 'tick' }, g);
+
+  // label (rotated)
+  const mid = (top + bot) / 2;
+  const t = el('text', {
+    x: xdim + 12, y: mid,
+    class: 'annotation',
+    transform: `rotate(90, ${xdim + 12}, ${mid})`,
+    'text-anchor': 'middle',
+  }, g);
+  t.textContent = '9 × transformer block  ·  d=512';
+
+  // tok_emb width callout
+  const emb = NODES.find(n => n.id === 'embed');
+  const c1 = el('text', { x: xRight + 12, y: emb.y + 16, class: 'annotation em' }, g);
+  c1.textContent = '↱ stem branches';
+  const c2 = el('text', { x: xRight + 12, y: emb.y + 30, class: 'annotation' }, g);
+  c2.textContent = 'saved as x₀';
+
+  // loss callout
+  const loss = NODES.find(n => n.id === 'loss');
+  const c3 = el('text', { x: xRight + 12, y: loss.y + 18, class: 'annotation em' }, g);
+  c3.textContent = 'objective';
+  const c4 = el('text', { x: xRight + 12, y: loss.y + 32, class: 'annotation' }, g);
+  c4.textContent = '→ val_bpb';
+}
+
+/* ==========================================================================
+   Render: block internals (modal)
+   ========================================================================== */
+
+function renderBlockInternals() {
+  const svg = document.getElementById('blockSvg');
+  svg.innerHTML = '';
+
+  const defs = el('defs', {}, svg);
+  const m = el('marker', {
+    id:'m-arrow', viewBox:'0 0 10 10', refX:'8', refY:'5',
+    markerWidth:'6', markerHeight:'6', orient:'auto-start-reverse',
+  }, defs);
+  el('path', { d:'M 0 0 L 10 5 L 0 10 z', fill:'var(--ink)' }, m);
+
+  // grid dots for the modal canvas
+  const bg = el('g', {}, svg);
+  for (let x = 20; x < 700; x += 20) {
+    for (let y = 20; y < 880; y += 20) {
+      el('circle', { cx:x, cy:y, r:0.5, fill:'rgba(70,55,35,0.18)' }, bg);
+    }
+  }
+
+  // Block internals nodes
+  const L = (x1,y1,x2,y2, extra={}) => el('line', { x1, y1, x2, y2, stroke:'var(--ink)', 'stroke-width':1.2, ...extra }, svg);
+  const box = (x,y,w,h, klass='body-box') => {
+    const r = el('rect', { x, y, width:w, height:h, fill:'var(--paper-light)', stroke:'var(--ink)', 'stroke-width':1.2 }, svg);
+    if (klass) r.setAttribute('class', klass);
+    return r;
+  };
+  const text = (x,y,t, cls='label', anchor='middle') => {
+    const e = el('text', { x, y, 'text-anchor':anchor, 'dominant-baseline':'central',
+      'font-family':'Fraunces, serif', 'font-size':'15', 'font-weight':'400',
+      fill:'var(--ink)' }, svg);
+    if (cls === 'mono') {
+      e.setAttribute('font-family', 'JetBrains Mono, monospace');
+      e.setAttribute('font-size', '10');
+      e.setAttribute('fill', 'var(--ink-soft)');
+    }
+    if (cls === 'emm') {
+      e.setAttribute('font-style', 'italic');
+      e.setAttribute('fill', 'var(--vermillion-d)');
+    }
+    e.textContent = t;
+    return e;
+  };
+
+  // Layout: central spine at x=360
+  const SX = 360;
+
+  // Inputs: x (left) and x0 (right) coming in at top
+  text(190, 30, 'x', 'emm'); text(190, 46, '[B, T, 512]', 'mono');
+  text(540, 30, 'x₀', 'emm'); text(540, 46, '[B, T, 512]', 'mono');
+
+  // arrows down
+  L(190, 58, 190, 90, { 'marker-end':'url(#m-arrow)' });
+  L(540, 58, 540, 90, { 'marker-end':'url(#m-arrow)' });
+
+  // RESID MIX: box with two inputs
+  box(140, 95, 460, 52);
+  text(370, 111, 'resid_mix', 'emm');
+  text(370, 134, 'x  ←  mix[0] ⊙ x   +   mix[1] ⊙ x₀', 'mono');
+
+  // Branch to attn + keep a copy for skip-add
+  L(SX, 148, SX, 178);
+  // residual bypass — branches off spine, arcs around the attn path
+  el('path', {
+    d: `M ${SX} 160 L ${630} 160 Q ${640} 160, ${640} 170 L ${640} 540 Q ${640} 545, ${635} 545 L ${440} 545`,
+    fill:'none', stroke:'var(--ink-2)', 'stroke-width':1, 'stroke-dasharray':'3 2',
+  }, svg);
+  // small tick to show the branch point
+  el('circle', { cx: SX, cy: 160, r: 2.5, fill: 'var(--ink)' }, svg);
+  text(656, 340, 'residual', 'mono', 'start');
+
+  // ATTN BLOCK
+  box(100, 180, 520, 50);
+  text(360, 196, 'attn_norm', 'emm');
+  text(360, 219, 'RMSNorm', 'mono');
+  L(SX, 230, SX, 256, { 'marker-end':'url(#m-arrow)' });
+
+  // Full attn details box
+  box(60, 256, 600, 180);
+  text(360, 274, 'CausalSelfAttention', 'emm');
+
+  // three sub columns for q, k, v
+  const colX = [150, 360, 570];
+  ['c_q  [512 → 512]', 'c_k  [512 → 256]', 'c_v  [512 → 256]'].forEach((t, i) => {
+    const tx = colX[i];
+    // thin connector from top spine to the three heads
+    L(360, 290, tx, 300);
+    // sub-box
+    const sb = el('rect', { x: tx-70, y: 302, width:140, height:24, fill:'var(--paper)', stroke:'var(--ink)', 'stroke-width':0.8 }, svg);
+    text(tx, 314, t, 'mono');
+  });
+
+  // reshape/norm row
+  text(150, 342, 'reshape → 8h · 64', 'mono');
+  text(360, 342, 'reshape → 4h · 64', 'mono');
+  text(570, 342, 'reshape → 4h · 64', 'mono');
+  text(150, 358, 'RMSNorm · RoPE', 'mono');
+  text(360, 358, 'RMSNorm · RoPE', 'mono');
+  text(570, 358, '(value, no pos)', 'mono');
+
+  // q_gain emphasis
+  el('rect', { x: 94, y: 370, width:112, height:14, fill:'rgba(185,58,34,0.10)', stroke:'var(--vermillion)', 'stroke-width':0.8 }, svg);
+  text(150, 376, 'q *= q_gain[8]', 'mono');
+
+  // SDPA
+  L(150, 384, 360, 404);
+  L(570, 384, 360, 404);
+  L(360, 370, 360, 404);
+
+  const sdpa = el('rect', { x:250, y:404, width:220, height:24, fill:'var(--ink)' }, svg);
+  const st = el('text', { x:360, y:419, 'text-anchor':'middle', 'font-family':'JetBrains Mono, monospace','font-size':'10.5','fill':'var(--paper-light)','letter-spacing':'0.1em','dominant-baseline':'central' }, svg);
+  st.textContent = 'SDPA · causal · GQA 8→4';
+
+  // out of attn block
+  L(360, 436, 360, 460, { 'marker-end':'url(#m-arrow)' });
+
+  // proj + scale
+  box(230, 460, 260, 40);
+  text(360, 480, 'attn.proj  [512 → 512]  · zero-init', 'mono');
+
+  L(360, 500, 360, 528, { 'marker-end':'url(#m-arrow)' });
+
+  // ADD with attn_scale
+  box(280, 528, 160, 34);
+  text(360, 545, 'x += attn_scale ⊙ attn_out', 'mono');
+
+  L(360, 562, 360, 590, { 'marker-end':'url(#m-arrow)' });
+
+  // second residual bypass (MLP side)
+  el('path', {
+    d: `M ${SX} 578 L ${610} 578 Q ${620} 578, ${620} 588 L ${620} 822 Q ${620} 827, ${615} 827 L ${440} 827`,
+    fill:'none', stroke:'var(--ink-2)', 'stroke-width':1, 'stroke-dasharray':'3 2',
+  }, svg);
+  el('circle', { cx: SX, cy: 578, r: 2.5, fill: 'var(--ink)' }, svg);
+  text(636, 700, 'residual', 'mono', 'start');
+
+  // MLP NORM
+  box(100, 590, 520, 50);
+  text(360, 608, 'mlp_norm', 'emm');
+  text(360, 628, 'RMSNorm', 'mono');
+
+  L(360, 640, 360, 668, { 'marker-end':'url(#m-arrow)' });
+
+  // MLP box
+  box(60, 668, 600, 114);
+  text(360, 686, 'MLP  ·  ReLU² (relu-squared)', 'emm');
+
+  // sub-boxes: fc, relu², proj
+  const fcBox = el('rect', { x:100, y:704, width:160, height:26, fill:'var(--paper)', stroke:'var(--ink)', 'stroke-width':0.8 }, svg);
+  text(180, 717, 'fc  [512 → 1024]', 'mono');
+  const reluBox = el('rect', { x:280, y:704, width:160, height:26, fill:'rgba(185,58,34,0.08)', stroke:'var(--vermillion)', 'stroke-width':0.9 }, svg);
+  text(360, 717, 'h = ReLU(·)²', 'mono');
+  const projBox = el('rect', { x:460, y:704, width:160, height:26, fill:'var(--paper)', stroke:'var(--ink)', 'stroke-width':0.8 }, svg);
+  text(540, 717, 'proj  [1024 → 512]', 'mono');
+
+  L(260, 717, 280, 717, { 'marker-end':'url(#m-arrow)' });
+  L(440, 717, 460, 717, { 'marker-end':'url(#m-arrow)' });
+
+  text(360, 760, '(zero-init proj)', 'mono');
+
+  L(360, 782, 360, 810, { 'marker-end':'url(#m-arrow)' });
+
+  box(280, 810, 160, 34);
+  text(360, 827, 'x += mlp_scale ⊙ mlp_out', 'mono');
+
+  L(360, 844, 360, 868, { 'marker-end':'url(#m-arrow)' });
+  text(360, 882, 'output  →  next block', 'emm');
+}
+
+function renderBlockNotes() {
+  const el_ = document.getElementById('blockNotes');
+  el_.innerHTML = `
+    <h4>Learned tensors</h4>
+    <div class="param"><span class="n">c_q</span><span class="v"><span class="s">[512 × 512]</span> · 262,144</span></div>
+    <div class="param"><span class="n">c_k, c_v</span><span class="v"><span class="s">[512 × 256]</span> · 131,072 ea</span></div>
+    <div class="param"><span class="n">attn.proj</span><span class="v"><span class="s">[512 × 512]</span> · 262,144</span></div>
+    <div class="param"><span class="n">mlp.fc</span><span class="v"><span class="s">[512 × 1024]</span> · 524,288</span></div>
+    <div class="param"><span class="n">mlp.proj</span><span class="v"><span class="s">[1024 × 512]</span> · 524,288</span></div>
+    <div class="param"><span class="n">q_gain</span><span class="v"><span class="s">[8]</span> · init 1.5</span></div>
+    <div class="param"><span class="n">attn_scale</span><span class="v"><span class="s">[512]</span> · init 1</span></div>
+    <div class="param"><span class="n">mlp_scale</span><span class="v"><span class="s">[512]</span> · init 1</span></div>
+    <div class="param"><span class="n">resid_mix</span><span class="v"><span class="s">[2 × 512]</span> · [1, 0] init</span></div>
+
+    <h4>Optimizer routing</h4>
+    <p>
+      The six 2-D matrices go to <em>Muon</em> at lr 0.04 — their gradients are
+      orthogonalized through Newton–Schulz before application.
+    </p>
+    <p>
+      The four control tensors (<span class="mono" style="font-size:11px">q_gain</span>,
+      <span class="mono" style="font-size:11px">attn_scale</span>,
+      <span class="mono" style="font-size:11px">mlp_scale</span>,
+      <span class="mono" style="font-size:11px">resid_mix</span>)
+      go to Adam at lr 0.04 and are kept in fp32 even when the block runs in bf16,
+      and they are exempted from int8 quantization at export.
+    </p>
+
+    <h4>Why it's shaped this way</h4>
+    <p>
+      <em>Zero-init projections</em> make the block a near-identity at step 0 — the residual
+      stream already flows past attention and MLP without any disruption, so early
+      learning is stable. <em>QK RMSNorm + q_gain</em> decouples attention score scale
+      from feature norms; the initial 1.5 gain compensates for the normalized keys.
+    </p>
+
+    <h4>Code references</h4>
+    <div class="param"><span class="n">CausalSelfAttention</span><span class="v">train_gpt.py:<span class="s">555</span></span></div>
+    <div class="param"><span class="n">MLP</span><span class="v">train_gpt.py:<span class="s">606</span></span></div>
+    <div class="param"><span class="n">Block</span><span class="v">train_gpt.py:<span class="s">620</span></span></div>
+  `;
+}
+
+/* ==========================================================================
+   Interactions
+   ========================================================================== */
+
+let selectedId = null;
+
+function onSelect(n) {
+  selectedId = n.id;
+  document.querySelectorAll('.node').forEach(x => x.classList.toggle('selected', x.dataset.id === n.id));
+
+  const d = (n.kind === 'block')
+    ? DETAILS.block(n.idx)
+    : DETAILS[n.id] || DETAILS.overview;
+
+  $('#infoTag').textContent = d.tag;
+  $('#infoIdent').textContent = d.ident;
+  $('#infoTitle').innerHTML = d.title;
+  $('#infoSub').textContent = d.sub;
+  $('#infoBody').innerHTML = d.body || DETAILS.overview.html;
+
+  // show zoom button only for blocks
+  $('#zoomBtn').style.display = (n.kind === 'block') ? '' : 'none';
+}
+
+function highlight(id, on) {
+  // subtle — dim everything else slightly
+  document.querySelectorAll('.conn-skip').forEach(p => {
+    const skipW = p.getAttribute('data-skip');
+    if (on && id && id.startsWith('block_')) {
+      const idx = parseInt(id.split('_')[1], 10);
+      const node = NODES.find(n => n.idx === idx);
+      const skipMatch = node && (node.skipOut !== undefined || node.skipIn !== undefined);
+      const matches = node && (
+        (node.skipOut !== undefined && String(node.skipOut) === skipW) ||
+        (node.skipW !== undefined && String(node.skipW) === skipW)
+      );
+      p.style.opacity = skipMatch ? (matches ? 1 : 0.22) : 0.85;
+      p.style.stroke = matches ? 'var(--vermillion)' : 'var(--cobalt)';
+      p.style.strokeWidth = matches ? 1.6 : 1;
+    } else {
+      p.style.opacity = 0.85;
+      p.style.stroke = 'var(--cobalt)';
+      p.style.strokeWidth = 1;
+    }
+  });
+}
+
+function openModal() {
+  renderBlockInternals();
+  renderBlockNotes();
+  $('#backdrop').classList.add('open');
+  $('#modal').classList.add('open');
+  $('#modal').setAttribute('aria-hidden', 'false');
+}
+function closeModal() {
+  $('#backdrop').classList.remove('open');
+  $('#modal').classList.remove('open');
+  $('#modal').setAttribute('aria-hidden', 'true');
+}
+
+/* ==========================================================================
+   Boot
+   ========================================================================== */
+
+// preserve the original info body as "overview"
+const overviewHTML = document.getElementById('infoBody').innerHTML;
+DETAILS.overview.html = overviewHTML;
+DETAILS.overview.body = overviewHTML;
+
+renderSections();
+renderConnections();
+renderNodes();
+renderAnnotations();
+
+// default: no zoom button until a block is selected
+$('#zoomBtn').style.display = 'none';
+
+// events
+$('#zoomBtn').addEventListener('click', openModal);
+$('#modalClose').addEventListener('click', closeModal);
+$('#backdrop').addEventListener('click', closeModal);
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if ($('#modal').classList.contains('open')) closeModal();
+    else {
+      selectedId = null;
+      document.querySelectorAll('.node.selected').forEach(x => x.classList.remove('selected'));
+      $('#zoomBtn').style.display = 'none';
+      $('#infoTag').textContent = DETAILS.overview.tag;
+      $('#infoIdent').textContent = DETAILS.overview.ident;
+      $('#infoTitle').innerHTML = DETAILS.overview.title;
+      $('#infoSub').textContent = DETAILS.overview.sub;
+      $('#infoBody').innerHTML = DETAILS.overview.html;
+    }
+  }
+});
+
+</script>
+</body>
+</html>
